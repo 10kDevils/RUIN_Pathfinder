@@ -490,6 +490,80 @@ local function ids(v)
     return out
 end
 
+-- Quests that lead straight into qid (theirs is "next in chain" qid), for
+-- quests whose own data names no earlier quest: built once from the database.
+local chainFrom
+function QB.ChainFrom(qid)
+    if not chainFrom then
+        chainFrom = {}
+        local m = db()
+        if m and type(m.DB.QuestPointers) == "table" and type(m.DB.QueryQuestSingle) == "function" then
+            for id in pairs(m.DB.QuestPointers) do
+                local ok, nx = pcall(m.DB.QueryQuestSingle, id, "nextQuestInChain")
+                nx = ok and tonumber(nx)
+                if nx and nx > 0 and nx ~= id then
+                    local l = chainFrom[nx] or {}
+                    l[#l + 1] = id
+                    chainFrom[nx] = l
+                end
+            end
+        end
+    end
+    return chainFrom[qid] or {}
+end
+
+-- Could your character pick this quest up right now? Your level (and not
+-- over its top level), your race and class, not done or in your log, every
+-- earlier quest done (its own list, the quest that leads into it, and order
+-- RUIN knows of), none of the quests it rules out or that close it done.
+-- A quest the database doesn't know is a no: a reminder about it can't be
+-- checked, so Pathfinder stays quiet. (Reminders use this.)
+function QB.CanTakeNow(qid)
+    qid = tonumber(qid)
+    local info = qid and QB.Quest(qid)
+    if not info then return false end
+    if QB.Done(qid) or QB.InLog(qid) then return false end
+    local level = UnitLevel and UnitLevel("player") or 1
+    if (info.req or 1) > level then return false end
+    local top = tonumber(QB.Field(qid, "requiredMaxLevel"))
+    if top and top > 0 and level > top then return false end
+    if QB.Field(qid, "name") ~= nil and not QB.ForMe(qid) then return false end
+    for _, p in ipairs(QB.Prereqs(qid)) do
+        if not QB.Done(p) then return false end
+    end
+    -- a negative ID in its lists: a quest you must not have done
+    for _, f in ipairs({ "preQuestGroup", "preQuestSingle" }) do
+        local v = QB.Field(qid, f)
+        for _, id in ipairs(type(v) == "table" and v or {}) do
+            id = tonumber(id)
+            if id and id < 0 and QB.Done(-id) then return false end
+        end
+    end
+    -- only one of a set can be done, and some quests close others
+    for _, f in ipairs({ "exclusiveTo", "disabledByQuest" }) do
+        local v = QB.Field(qid, f)
+        for _, x in ipairs(type(v) == "table" and v or (tonumber(v) and { v } or {})) do
+            x = tonumber(x)
+            if x and x > 0 and (QB.Done(x) or (f == "exclusiveTo" and QB.InLog(x))) then return false end
+        end
+    end
+    -- no earlier quest in its own data: the one that leads into it must be done
+    local named = #ids(QB.Field(qid, "preQuestGroup")) + #ids(QB.Field(qid, "preQuestSingle"))
+        + #(ns.QuestPrereqHints and ns.QuestPrereqHints[qid] or {})
+    if named == 0 then
+        local before, any = QB.ChainFrom(qid), false
+        local mine = 0
+        for _, b in ipairs(before) do
+            if QB.ForMe(b) then
+                mine = mine + 1
+                if QB.Done(b) then any = true; break end
+            end
+        end
+        if mine > 0 and not any then return false end
+    end
+    return true
+end
+
 -- The quests to do before qid, deepest first (qid itself not included):
 -- every quest of its group prerequisites, and one of its single ones (none
 -- when you've done any of them; else the first your character can take).

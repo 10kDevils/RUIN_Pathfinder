@@ -2,6 +2,10 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## Unreleased
+
+- **Reminders only for quests you can take.** Pick-up and "targets are here" reminders now skip any quest whose earlier quests you haven't done (including the one that leads into it), one ruled out by a quest you chose instead, one you've outgrown, or one RUIN's quest database doesn't know.
+
 ## 0.9.0
 
 - **Quests from dropped items point to the drop.** For a quest started by an item you loot, Mark on Map (in reminders and on the Quests page) marks where that item drops, "Loot Torn Map from Dark Iron Lookout", nearest you first, and the reminders say which item to loot from what.

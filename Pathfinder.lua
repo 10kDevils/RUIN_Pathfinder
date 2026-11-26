@@ -1172,18 +1172,10 @@ local function routeAccepts()
     return out
 end
 
--- You could pick this quest up now: your level, and its earlier quests done.
--- (A reminder for one you can't take yet would only send you back for nothing.)
-function M.CanTakeNow(qid)
-    local info = QB.Quest and QB.Quest(qid)
-    if not info then return true end
-    local level = UnitLevel and UnitLevel("player") or 1
-    if (info.req or 1) > level then return false end
-    for _, p in ipairs(QB.Prereqs and QB.Prereqs(qid) or {}) do
-        if not QB.Done(p) then return false end
-    end
-    return true
-end
+-- You could pick this quest up now (QuestDB's QB.CanTakeNow: level, race and
+-- class, every earlier quest done, nothing that rules it out). A reminder for
+-- one you can't take yet would only send you back for nothing.
+function M.CanTakeNow(qid) return QB.CanTakeNow and QB.CanTakeNow(qid) or false end
 
 -- this zone's quests you could take now (level, earlier quests done)
 local function zoneCandidates(pm)
@@ -1193,13 +1185,7 @@ local function zoneCandidates(pm)
     local area = QB.AreaOf and QB.AreaOf(pm)
     local level = UnitLevel and UnitLevel("player") or 1
     for _, e in ipairs(area and QB.ZoneQuests(area) or {}) do
-        local info = QB.Quest(e.id)
-        local req = info and (info.req or 1) or 99
-        if info and req <= level and (e.level or level) >= level - 5 and not haveOrDone(e.id) then
-            local ready = true
-            for _, p in ipairs(QB.Prereqs(e.id)) do if not QB.Done(p) then ready = false; break end end
-            if ready then list[#list + 1] = e.id end
-        end
+        if (e.level or level) >= level - 5 and M.CanTakeNow(e.id) then list[#list + 1] = e.id end
         if #list >= 60 then break end
     end
     remind.zoneList, remind.zoneMap, remind.zoneAt = list, pm, GetTime()

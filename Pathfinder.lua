@@ -2688,7 +2688,7 @@ end
 -- { { header, sub, routes = { ... } }, ... }
 local function routeLibrary()
     local level = UnitLevel and UnitLevel("player") or 1
-    local dungeons, zones, past, levelling = {}, {}, {}, {}
+    local dungeons, zones, past, levelling, fastest = {}, {}, {}, {}, {}
     local function place(r, list)
         local lo, hi = routeLevels(r)
         r.lo, r.hi = lo, hi
@@ -2703,7 +2703,7 @@ local function routeLibrary()
     local mine = UnitFactionGroup and UnitFactionGroup("player")
     for _, r in ipairs(allRoutes()) do
         local f = r.faction
-        if not (mine and f and f ~= "Any" and f ~= "" and f ~= mine and r.id ~= db.route) then place(r, r.plan and levelling or zones) end
+        if not (mine and f and f ~= "Any" and f ~= "" and f ~= mine and r.id ~= db.route) then place(r, r.fastest and fastest or r.plan and levelling or zones) end
     end
     for _, r in ipairs(zoneRoutes()) do place(r, zones) end
     local function byLevel(a, b)
@@ -2713,7 +2713,7 @@ local function routeLibrary()
         if ah ~= bh then return ah < bh end
         return M.Title(a) < M.Title(b)
     end
-    table.sort(dungeons, byLevel); table.sort(zones, byLevel); table.sort(past, byLevel); table.sort(levelling, byLevel)
+    table.sort(dungeons, byLevel); table.sort(zones, byLevel); table.sort(past, byLevel); table.sort(levelling, byLevel); table.sort(fastest, byLevel)
     local out = {}
     local sug = ns.Plan and ns.Plan.Suggested(level) or {}
     if #sug > 0 then
@@ -2723,6 +2723,7 @@ local function routeLibrary()
         table.sort(sug, byLevel)
     end
     if #sug > 0 then out[#out + 1] = { header = "Suggested for you", sub = ("the best planned routes at level %d"):format(level), routes = sug } end
+    if #fastest > 0 then out[#out + 1] = { header = "Fastest", sub = "the quickest way to 60: kill quests, few trips, a dungeon where it pays", routes = fastest } end
     if #levelling > 0 then out[#out + 1] = { header = "Levelling", sub = "planned routes: the most experience an hour, zone to zone", routes = levelling } end
     if #dungeons > 0 then out[#out + 1] = { header = "Dungeons", sub = "every quest, with the ones that unlock it", routes = dungeons } end
     out[#out + 1] = { header = "Zones", sub = "leveling routes and every zone's quests", routes = zones }

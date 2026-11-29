@@ -38,7 +38,7 @@ local function planned()
     local mine = UnitFactionGroup and UnitFactionGroup("player")
     local out = {}
     for _, r in ipairs(ns.Routes or {}) do
-        if r.plan and (not mine or r.faction == mine) then out[#out + 1] = r end
+        if r.plan and not r.fastest and (not mine or r.faction == mine) then out[#out + 1] = r end
     end
     return out
 end

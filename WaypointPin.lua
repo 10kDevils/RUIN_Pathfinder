@@ -616,7 +616,13 @@ local function attach()
     setGameMarker(true)
 end
 
-driver:SetScript("OnUpdate", function(_, elapsed)
+driver:SetScript("OnUpdate", function(self, elapsed)
+    -- leave the game's navigation alone through a loading screen: the driver
+    -- stops (hidden) and starts again once the world has settled
+    if R.InTransition and R.InTransition() then
+        if self and self.Hide then self:Hide() end
+        return
+    end
     lookTick = lookTick + (elapsed or 0)
     if lookTick > 0.5 then
         lookTick = 0
@@ -633,6 +639,8 @@ local function reached()
     pin.icon:SetAlpha(0.35)
     C_Timer.After(3, function() if pin then pin.check:Hide(); pin.icon:SetAlpha(1) end end)
 end
+
+if R.Subscribe then R:Subscribe("WORLD_SETTLED", function() driver:Show() end) end
 
 events:SetScript("OnEvent", function(_, event)
     if event == "NAVIGATION_FRAME_CREATED" then attach()

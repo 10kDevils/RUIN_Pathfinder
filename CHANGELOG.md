@@ -2,6 +2,10 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## Unreleased
+
+- **Quest tracking survives boats and portals.** A quest Pathfinder tracks the game's way stays tracked after a loading screen, instead of turning into a map waypoint for the rest of the session.
+
 ## 0.9.1
 
 - **Reminders only for quests you can take.** Pick-up and "targets are here" reminders now skip any quest whose earlier quests you haven't done (including the one that leads into it), one ruled out by a quest you chose instead, one you've outgrown, or one RUIN's quest database doesn't know.

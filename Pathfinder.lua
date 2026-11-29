@@ -1017,8 +1017,12 @@ local function arrowTick(nav, elapsed)
     nav.acc = 0
     if nav.wp > 3 then
         nav.wp = 0
+        -- a loading screen takes the game's navigation away for a while: don't
+        -- judge (or touch) the tracking until the world has settled again
+        if R.InTransition and R.InTransition() then
+            -- nothing
         -- a tracked quest the game can't place (no navigation after a few seconds) gets a waypoint instead
-        if placedQuest and questAt and GetTime() - questAt > 3 and C_Navigation and C_Navigation.GetFrame and not C_Navigation.GetFrame() then
+        elseif placedQuest and questAt and GetTime() - questAt > 3 and C_Navigation and C_Navigation.GetFrame and not C_Navigation.GetFrame() then
             questNoNav[placedQuest] = true
             placedQuest = nil
             updateStepPin()
@@ -3705,7 +3709,17 @@ function M:OnEnable()
     self:RegisterEvent("QUEST_TURNED_IN", onTurnedIn)
     self:RegisterEvent("PLAYER_LEVEL_UP", function() remind.zoneList = nil end)
     self:RegisterEvent("QUEST_LOG_UPDATE", function() if QB.ForgetLog then QB.ForgetLog() end; remind.acc = nil; checkComplete(); atlasObjectives() end)
-    self:RegisterEvent("ZONE_CHANGED_NEW_AREA", function() updateStepPin() end)
+    -- a zone change during a loading screen waits until the world has settled
+    local zonePending
+    self:RegisterEvent("ZONE_CHANGED_NEW_AREA", function()
+        if R.InTransition and R.InTransition() then zonePending = true; return end
+        updateStepPin()
+    end)
+    R:Subscribe("WORLD_SETTLED", function()
+        -- give the game its usual few seconds to bring the quest's navigation back
+        if placedQuest then questAt = GetTime() end
+        if zonePending then zonePending = nil; updateStepPin() end
+    end)
     self:RegisterEvent("PLAYER_LEVEL_UP", onLevelUp)
     self:RegisterEvent("CHAT_MSG_LOOT", onLootRecord)
 
@@ -3715,8 +3729,9 @@ function M:OnEnable()
         -- ask officers for the RUIN routes published while you were away
         C_Timer.After(9, function() if R:IsConnected() then self:Send("ASK", {}, "ORG") end end)
     end)
-    C_Timer.NewTicker(2, function() pcall(M.CheckReminders) end)
+    C_Timer.NewTicker(2, function() if not (R.InTransition and R.InTransition()) then pcall(M.CheckReminders) end end)
     C_Timer.NewTicker(10, function()
+        if R.InTransition and R.InTransition() then return end      -- not through a loading screen
         if db.route and GetTime() - lastShare >= K.SHARE_EVERY then share() end
         shareQuests()
         atlasShare()

@@ -1057,6 +1057,40 @@ function QB.AreaName(area)
     return "Zone " .. tostring(area)
 end
 
+-- A quest there is nothing to pick up for: no one starts it, or it's a
+-- hand-in (the same person starts and finishes it, it only asks for items and
+-- has no task text, like "A Donation of Wool"): the game offers it already
+-- done once you carry the items. Reminders to pick these up would send you
+-- to someone with nothing to give.
+function QB.TurnInOnly(qid)
+    qid = tonumber(qid)
+    local info = qid and QB.Quest(qid)
+    if not info then return false end
+    local starts = QB.Field(qid, "startedBy")
+    if starts == nil then return type(info.starts) == "table" and #info.starts == 0 end
+    local npcs, objs, items = {}, 0, 0
+    if type(starts) == "table" then
+        for _, id in ipairs(type(starts[1]) == "table" and starts[1] or {}) do npcs[#npcs + 1] = id end
+        objs = type(starts[2]) == "table" and #starts[2] or 0
+        items = type(starts[3]) == "table" and #starts[3] or 0
+    end
+    if #npcs + objs + items == 0 then return true end            -- nobody starts it
+    if objs + items > 0 then return false end
+    local text = QB.Field(qid, "objectivesText")
+    if type(text) == "table" then
+        for _, t in ipairs(text) do if type(t) == "string" and t:find("%S") then return false end end
+    elseif type(text) == "string" and text:find("%S") then return false end
+    local o = QB.Field(qid, "objectives")
+    if type(o) ~= "table" or type(o[3]) ~= "table" or #o[3] == 0 then return false end
+    if (type(o[1]) == "table" and #o[1] > 0) or (type(o[2]) == "table" and #o[2] > 0) then return false end
+    -- the same people start and finish it
+    local ends = QB.Field(qid, "finishedBy")
+    local fin = {}
+    for _, id in ipairs(type(ends) == "table" and type(ends[1]) == "table" and ends[1] or {}) do fin[id] = true end
+    for _, id in ipairs(npcs) do if not fin[id] then return false end end
+    return true
+end
+
 local function repeatable(qid)
     local f = tonumber(QB.Field(qid, "specialFlags"))
     return f and f % 2 == 1

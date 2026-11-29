@@ -1185,7 +1185,8 @@ local function routeAccepts()
     if r then
         for i = db.step or 1, math.min(#r.steps, (db.step or 1) + K.REMIND_AHEAD) do
             local st = r.steps[i]
-            if st and st.act == "accept" and st.qid and not haveOrDone(st.qid) and M.CanTakeNow(st.qid) then out[st.qid] = i end
+            if st and st.act == "accept" and st.qid and not haveOrDone(st.qid) and M.CanTakeNow(st.qid)
+               and not (QB.TurnInOnly and QB.TurnInOnly(st.qid)) then out[st.qid] = i end
         end
     end
     remind.acc, remind.accKey, remind.accAt = out, key, now
@@ -1205,7 +1206,7 @@ local function zoneCandidates(pm)
     local area = QB.AreaOf and QB.AreaOf(pm)
     local level = UnitLevel and UnitLevel("player") or 1
     for _, e in ipairs(area and QB.ZoneQuests(area) or {}) do
-        if (e.level or level) >= level - 5 and M.CanTakeNow(e.id) then list[#list + 1] = e.id end
+        if (e.level or level) >= level - 5 and M.CanTakeNow(e.id) and not (QB.TurnInOnly and QB.TurnInOnly(e.id)) then list[#list + 1] = e.id end
         if #list >= 60 then break end
     end
     remind.zoneList, remind.zoneMap, remind.zoneAt = list, pm, GetTime()

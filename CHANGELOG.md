@@ -4,6 +4,7 @@ Versioning: the third number counts the meaningful changes made since the second
 
 ## Unreleased
 
+- **No reminders for hand-in quests.** Quests there's nothing to pick up for (like A Donation of Wool, signet and scourgestone hand-ins: the same person starts and finishes them, they only ask for items, and the game offers them already done) no longer bring "walked past" or "targets are here" reminders.
 - **Lighter reminders and tracker.** Quest lookups are quicker, and the quest indexes are built in one pass, so the moment after logging in is smoother.
 - **Fastest routes, 10 to 60.** A new Fastest section on the Routes page: eight routes named by their levels (10-22 Fastest Route through 58-60 Fastest Route), each leading to the next. They pick up at level 10 after any race's starting routes, in Darkshore, and favour kill quests and quests whose items lie on the ground, leave out quests that pay less than killing mobs (slow random drops, long walks), stay in a zone instead of going back and forth across the sea, run a dungeon with a group where that's quicker, and say plainly where to grind and until what level when that opens the next quests sooner than a trip.
 

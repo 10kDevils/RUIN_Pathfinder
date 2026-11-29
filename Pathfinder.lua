@@ -257,9 +257,25 @@ function M.RouteAlias(id)
     return to
 end
 
+-- The tracker's arrow asks for your route 20 times a second: the built-in
+-- routes are found by ID in a table made the first time (the first route
+-- with an ID wins, as the list's order did), not by reading the whole list.
+-- One not in it (yours, an officer's) is looked for as before.
+function M.BuiltInById(id)
+    local idx = M.builtInIndex
+    if not idx then
+        idx = {}
+        for _, r in ipairs(ns.Routes) do if r.id ~= nil and idx[r.id] == nil then idx[r.id] = r end end
+        M.builtInIndex = idx
+    end
+    return idx[id]
+end
+
 local function routeById(id, hop)
     if not id then return nil end
     if id == K.LOG_ID then return logRoute() end
+    local built = M.BuiltInById(id)
+    if built then return M.TrimHandRoute(built) end
     if type(id) == "string" and id:sub(1, 3) == "zq:" then return zoneRoute(id) end
     if type(id) == "string" and id:sub(1, 3) == "dq:" then
         if dqRoutes[id] then return dqRoutes[id] end

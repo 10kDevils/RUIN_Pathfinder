@@ -101,8 +101,14 @@ local function fromRUIN()
     end
     local F = D.fields
     local z = D.z or {}
-    return adapt(table_(D.q, F.Q), table_(D.n or {}, F.N), table_(D.o or {}, F.O), table_(D.i or {}, F.I),
+    local Q = table_(D.q, F.Q)
+    local m = adapt(Q, table_(D.n or {}, F.N), table_(D.o or {}, F.O), table_(D.i or {}, F.I),
         z.areaToMap or {}, z.mapToArea or {}, "RUIN Quest Data")
+    -- a plain table lookup that can't fail: QB.Field and the indexes below read
+    -- through it without a pcall (the reminders and the zone routes ask
+    -- thousands of times)
+    m.field = Q.Get
+    return m
 end
 
 local function db()
@@ -441,24 +447,41 @@ end
 -- One field of a quest (the database's field names), or nil.
 function QB.Field(qid, field)
     local m = db()
-    if not m or type(m.DB.QueryQuestSingle) ~= "function" then return nil end
+    if not m then return nil end
+    if m.field then return m.field(qid, field) end
+    if type(m.DB.QueryQuestSingle) ~= "function" then return nil end
     local ok, v = pcall(m.DB.QueryQuestSingle, qid, field)
     if ok then return v end
 end
 
+-- Quests that lead straight into another (theirs is "next in chain" that
+-- quest): built with the zone index below, in the same walk through the
+-- database (both are needed the first time the reminders look).
+local chainFrom
 local function areaQuests()
     if zoneIndex then return zoneIndex end
     local m = db()
     if not m or type(m.DB.QuestPointers) ~= "table" or type(m.DB.QueryQuestSingle) ~= "function" then return nil end
     zoneIndex = {}
+    local chain = not chainFrom and {} or nil
+    local get = m.field
     for qid in pairs(m.DB.QuestPointers) do
-        local ok, z = pcall(m.DB.QueryQuestSingle, qid, "zoneOrSort")
+        local ok, z, nx
+        if get then ok, z, nx = true, get(qid, "zoneOrSort"), chain and get(qid, "nextQuestInChain")
+        else ok, z = pcall(m.DB.QueryQuestSingle, qid, "zoneOrSort") end
         if ok and type(z) == "number" and z > 0 then
             local list = zoneIndex[z] or {}
             list[#list + 1] = qid
             zoneIndex[z] = list
         end
+        nx = tonumber(nx)
+        if chain and nx and nx > 0 and nx ~= qid then
+            local l = chain[nx] or {}
+            l[#l + 1] = qid
+            chain[nx] = l
+        end
     end
+    if chain and get then chainFrom = chain end
     return zoneIndex
 end
 
@@ -491,9 +514,10 @@ local function ids(v)
 end
 
 -- Quests that lead straight into qid (theirs is "next in chain" qid), for
--- quests whose own data names no earlier quest: built once from the database.
-local chainFrom
+-- quests whose own data names no earlier quest: built once from the database
+-- (with the zone index when that's built first).
 function QB.ChainFrom(qid)
+    if not chainFrom then areaQuests() end
     if not chainFrom then
         chainFrom = {}
         local m = db()
@@ -518,6 +542,8 @@ end
 -- RUIN knows of), none of the quests it rules out or that close it done.
 -- A quest the database doesn't know is a no: a reminder about it can't be
 -- checked, so Pathfinder stays quiet. (Reminders use this.)
+-- (the field lists it reads, made once rather than on every call)
+QB.PRE_LISTS, QB.RULE_OUT = { "preQuestGroup", "preQuestSingle" }, { "exclusiveTo", "disabledByQuest" }
 function QB.CanTakeNow(qid)
     qid = tonumber(qid)
     local info = qid and QB.Quest(qid)
@@ -532,7 +558,7 @@ function QB.CanTakeNow(qid)
         if not QB.Done(p) then return false end
     end
     -- a negative ID in its lists: a quest you must not have done
-    for _, f in ipairs({ "preQuestGroup", "preQuestSingle" }) do
+    for _, f in ipairs(QB.PRE_LISTS) do
         local v = QB.Field(qid, f)
         for _, id in ipairs(type(v) == "table" and v or {}) do
             id = tonumber(id)
@@ -540,7 +566,7 @@ function QB.CanTakeNow(qid)
         end
     end
     -- only one of a set can be done, and some quests close others
-    for _, f in ipairs({ "exclusiveTo", "disabledByQuest" }) do
+    for _, f in ipairs(QB.RULE_OUT) do
         local v = QB.Field(qid, f)
         for _, x in ipairs(type(v) == "table" and v or (tonumber(v) and { v } or {})) do
             x = tonumber(x)

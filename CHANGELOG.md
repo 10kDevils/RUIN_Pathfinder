@@ -4,7 +4,7 @@ Versioning: the third number counts the meaningful changes made since the second
 
 ## Unreleased
 
-- **Fastest routes, 10 to 60.** A new Fastest section on the Routes page: eight routes named by their levels (10-19 Fastest Route through 56-60 Fastest Route), each leading to the next. They favour kill quests and quests whose items lie on the ground, leave out quests that pay less than killing mobs (slow random drops, long walks), stay in a zone instead of going back and forth across the sea, run a dungeon with a group where that's quicker, and say plainly where to grind and until what level when that opens the next quests sooner than a trip. Levels 1-10 stay with your race's starting routes.
+- **Fastest routes, 10 to 60.** A new Fastest section on the Routes page: eight routes named by their levels (10-22 Fastest Route through 58-60 Fastest Route), each leading to the next. They pick up at level 10 after any race's starting routes, in Darkshore, and favour kill quests and quests whose items lie on the ground, leave out quests that pay less than killing mobs (slow random drops, long walks), stay in a zone instead of going back and forth across the sea, run a dungeon with a group where that's quicker, and say plainly where to grind and until what level when that opens the next quests sooner than a trip.
 
 - **Quest tracking survives boats and portals.** A quest Pathfinder tracks the game's way stays tracked after a loading screen, instead of turning into a map waypoint for the rest of the session.
 

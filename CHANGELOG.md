@@ -2,7 +2,7 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
-## Unreleased
+## 0.9.2
 
 - **No reminders for hand-in quests.** Quests there's nothing to pick up for (like A Donation of Wool, signet and scourgestone hand-ins: the same person starts and finishes them, they only ask for items, and the game offers them already done) no longer bring "walked past" or "targets are here" reminders.
 - **Lighter reminders and tracker.** Quest lookups are quicker, and the quest indexes are built in one pass, so the moment after logging in is smoother.

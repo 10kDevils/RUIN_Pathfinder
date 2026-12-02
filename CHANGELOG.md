@@ -2,6 +2,10 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## 0.9.3
+
+- **The Routes page opens again.** A quest lookup that found nothing could stop the Routes page with an error.
+
 ## 0.9.2
 
 - **No reminders for hand-in quests.** Quests there's nothing to pick up for (like A Donation of Wool, signet and scourgestone hand-ins: the same person starts and finishes them, they only ask for items, and the game offers them already done) no longer bring "walked past" or "targets are here" reminders.

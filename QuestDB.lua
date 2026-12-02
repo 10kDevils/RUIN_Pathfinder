@@ -448,7 +448,7 @@ end
 function QB.Field(qid, field)
     local m = db()
     if not m then return nil end
-    if m.field then return m.field(qid, field) end
+    if m.field then return (m.field(qid, field)) end   -- one value, even when the lookup returns none
     if type(m.DB.QueryQuestSingle) ~= "function" then return nil end
     local ok, v = pcall(m.DB.QueryQuestSingle, qid, field)
     if ok then return v end

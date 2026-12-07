@@ -161,7 +161,7 @@ function GS.Build(page)
     ui.page = page
     ui.info = W.Label(page, "", "GameFontHighlightSmall")
     ui.info:SetPoint("TOPLEFT", 0, -4)
-    ui.info:SetPoint("RIGHT", page, "RIGHT", -110, 0)
+    ui.info:SetPoint("TOPRIGHT", page, "TOPRIGHT", -110, -4)
     ui.info:SetJustifyH("LEFT")
     ui.info:SetWordWrap(false)
     ui.sync = W.Button(page, "Update", 90, function() GS.Send(true); GS.Refresh() end)

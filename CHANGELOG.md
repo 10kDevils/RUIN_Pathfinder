@@ -2,7 +2,7 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
-## Unreleased
+## 0.9.5
 
 - **Quests with your group** (the new Group tab). In a party with RUIN members, see the quests you share and how far each of you is, quests a member has that you can take too, and quests you have that they don't.
 

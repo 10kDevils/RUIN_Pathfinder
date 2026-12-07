@@ -16,5 +16,6 @@ QuestData\Horde.lua
 QuestData\Fixes.lua
 QuestDB.lua
 Pathfinder.lua
+Group.lua
 Plan.lua
 WaypointPin.lua

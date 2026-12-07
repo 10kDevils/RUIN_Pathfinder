@@ -3599,11 +3599,12 @@ end
 
 local function buildPage(panel)
     ui.panel = panel
-    ui.tabs = W.SubTabs(panel, { "Quests", "Guide", "Routes", "Record" }, function() refreshPage() end)
+    ui.tabs = W.SubTabs(panel, { "Quests", "Guide", "Routes", "Record", "Group" }, function() refreshPage() end)
     buildQuests(ui.tabs.pages[K.TAB_QUESTS])
     buildCurrent(ui.tabs.pages[K.TAB_GUIDE])
     buildLibrary(ui.tabs.pages[3])
     buildRecorder(ui.tabs.pages[4])
+    if ns.Group then ns.Group.Build(ui.tabs.pages[5]) end
     buildOptions()
 
     refreshPage = function()
@@ -3645,6 +3646,8 @@ local function buildPage(panel)
             ui.peers:SetItems(livePeers())
         elseif tab == K.TAB_QUESTS then
             refreshQuests()
+        elseif tab == 5 then
+            if ns.Group then ns.Group.Refresh() end
         elseif tab == 3 then
             ui.draftBtn:SetShown(QB.Has())
             local items = {}
@@ -3722,6 +3725,7 @@ function M:OnEnable()
     self:Listen("ASK", "OnAsk")
     self:Listen("QSTAT", "OnQuests")
     self:Listen("ATLAS", "OnAtlas")
+    if ns.Group then ns.Group.Init(self) end
     self:AddTab("Pathfinder", buildPage)
     self:RegisterEvent("QUEST_ACCEPTED", onAccepted)
     self:RegisterEvent("QUEST_TURNED_IN", onTurnedIn)

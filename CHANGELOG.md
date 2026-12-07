@@ -2,6 +2,10 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## Unreleased
+
+- **Quests with your group** (the new Group tab). In a party with RUIN members, see the quests you share and how far each of you is, quests a member has that you can take too, and quests you have that they don't.
+
 ## 0.9.3
 
 - **The Routes page opens again.** A quest lookup that found nothing could stop the Routes page with an error.

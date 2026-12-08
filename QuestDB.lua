@@ -87,14 +87,37 @@ local function fromRUIN()
         if type(put) == "function" then pcall(put, D.q, D.n or {}, D.o or {}, D.i or {}) end
         D.applied = faction
     end
+    -- spawns are kept as text ("area:x,y,x,y;area:...") and turned into
+    -- { [area] = { {x, y}, ... } } only when asked: as tables they took most
+    -- of the database's memory. Recently read ones are kept for a while.
+    local unpacked = setmetatable({}, { __mode = "v" })
+    local function spawns(s)
+        local hit = unpacked[s]
+        if hit then return hit end
+        local out = {}
+        for area, list in s:gmatch("(-?%d+):([^;]*)") do
+            local spots, x = {}, nil
+            for v in list:gmatch("[^,]+") do
+                if x then spots[#spots + 1] = { x, tonumber(v) }; x = nil else x = tonumber(v) end
+            end
+            out[tonumber(area)] = spots
+        end
+        unpacked[s] = out
+        return out
+    end
     local function table_(rows, names)
         local col = {}
         for i, f in ipairs(names or {}) do col[f] = i end
+        local spawnCol = col.spawns
         local T = {}
         function T.Exists(id) return rows[id] ~= nil end
         function T.Get(id, field)
             local r, c = rows[id], col[field]
-            if r and c then return r[c] end
+            if r and c then
+                local v = r[c]
+                if c == spawnCol and type(v) == "string" then return spawns(v) end
+                return v
+            end
         end
         function T.GetAllIds() return rows end
         return T

@@ -15,6 +15,7 @@ QuestData\Data.lua
 QuestData\Horde.lua
 QuestData\Fixes.lua
 QuestDB.lua
+Diag.lua
 Pathfinder.lua
 Group.lua
 Plan.lua

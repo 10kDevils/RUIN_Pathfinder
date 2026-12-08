@@ -33,6 +33,8 @@ local W = R.Widgets
 local C = W.COLORS
 
 local M = R:RegisterModule("Pathfinder", { version = "0.9.5" })
+if ns.Diag then ns.Diag.Attach(M) end
+M.Hot = ns.Diag and ns.Diag.Hot or function(_, fn) return fn end
 
 -- The game frames' looks live in RUIN Core now (Settings > Customization); Pathfinder's
 -- tracker, waypoint and slash commands use them from there.
@@ -1055,14 +1057,14 @@ local function arrowTick(nav, elapsed)
         local q = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
         local yd = q and q > 0 and C_Navigation and C_Navigation.GetFrame and C_Navigation.GetFrame() and C_Navigation.GetDistance and C_Navigation.GetDistance()
         if issecretvalue and issecretvalue(yd) then return end      -- hidden in combat: keep the last text
-        dist:SetText(type(yd) == "number" and ("%d yards"):format(yd) or "")
+        dist.lastYd = nil; dist:SetText(type(yd) == "number" and ("%d yards"):format(yd) or "")
         return
     end
     local s, map, x, y, elsewhere = navStep()
-    if not db.arrow or not s then arrow:Hide(); dist:SetText(""); return end
+    if not db.arrow or not s then arrow:Hide(); dist.lastYd = nil; dist:SetText(""); return end
     if not map then
         arrow:Hide()
-        dist:SetText(elsewhere and (C.dim .. elsewhere .. "|r") or "")
+        dist.lastYd = nil; dist:SetText(elsewhere and (C.dim .. elsewhere .. "|r") or "")
         return
     end
     local east, north, yards = R.Map:Offset(map, x, y)
@@ -1071,10 +1073,10 @@ local function arrowTick(nav, elapsed)
     if not yards then
         arrow:Hide()
         local info = C_Map.GetMapInfo and C_Map.GetMapInfo(map)
-        dist:SetText(info and info.name and (C.dim .. info.name .. "|r") or "")
+        dist.lastYd = nil; dist:SetText(info and info.name and (C.dim .. info.name .. "|r") or "")
         return
     end
-    if not facing then arrow:Hide(); dist:SetText(("%d yards"):format(yards)); return end
+    if not facing then arrow:Hide(); dist.lastYd = nil; dist:SetText(("%d yards"):format(yards)); return end
     arrow:SetRotation(math.atan2(-east, north) - facing)
     -- the tracker style's accent (green once you're there)
     if yards < 15 then arrow:SetVertexColor(0.3, 1, 0.3)
@@ -1083,7 +1085,12 @@ local function arrowTick(nav, elapsed)
         arrow:SetVertexColor(ac[1], ac[2], ac[3])
     end
     arrow:Show()
-    dist:SetText(yards < 15 and (C.good .. "here|r") or ("%d yards"):format(yards))
+    -- the same distance as last time: no new text (this runs 20 times a second)
+    local yd = yards < 15 and -1 or math.floor(yards)
+    if dist.lastYd ~= yd then
+        dist.lastYd = yd
+        dist:SetText(yd < 0 and (C.good .. "here|r") or ("%d yards"):format(yd))
+    end
 end
 
 K.TRACKER_W, K.TRACKER_H, K.TRACKER_MAX_W = 320, 66, 640
@@ -1298,7 +1305,7 @@ local function buildAlertWin()
     alertWin = f
     M.ApplyAlertLook()
     -- closes itself after a while, but not under the mouse
-    f:SetScript("OnUpdate", function(self)
+    f:SetScript("OnUpdate", M.Hot("alert window update", function(self)
         if self.IsMouseOver and self:IsMouseOver() then return end
         local secs = M.AlertTime()
         if type(secs) ~= "number" or secs <= 0 then return end   -- stays until closed
@@ -1307,7 +1314,7 @@ local function buildAlertWin()
             if now - alerts[i].t > secs then table.remove(alerts, i); changed = true end
         end
         if changed then layoutAlerts() end
-    end)
+    end))
     return f
 end
 function M.Alert(msg, qid)
@@ -1755,7 +1762,7 @@ updateTracker = function()
         tracker.arrow:SetPoint("RIGHT", tracker.next, "LEFT", -4, -6)
         tracker.arrow:Hide()
         tracker.nav = CreateFrame("Frame", nil, tracker)
-        tracker.nav:SetScript("OnUpdate", arrowTick)
+        tracker.nav:SetScript("OnUpdate", M.Hot("tracker arrow", arrowTick))
         -- double-click opens Pathfinder on the right page (a drag doesn't count)
         tracker:HookScript("OnMouseUp", function(self, button)
             if button ~= "LeftButton" then return end
@@ -3751,15 +3758,15 @@ function M:OnEnable()
         -- ask officers for the RUIN routes published while you were away
         C_Timer.After(9, function() if R:IsConnected() then self:Send("ASK", {}, "ORG") end end)
     end)
-    C_Timer.NewTicker(2, function() if not (R.InTransition and R.InTransition()) then pcall(M.CheckReminders) end end)
-    C_Timer.NewTicker(10, function()
+    C_Timer.NewTicker(2, M.Hot("reminder check (every 2 s)", function() if not (R.InTransition and R.InTransition()) then pcall(M.CheckReminders) end end))
+    C_Timer.NewTicker(10, M.Hot("refresh (every 10 s)", function()
         if R.InTransition and R.InTransition() then return end      -- not through a loading screen
         if db.route and GetTime() - lastShare >= K.SHARE_EVERY then share() end
         shareQuests()
         atlasShare()
         updateTracker()
         refreshPage()
-    end)
+    end))
     updateTracker()
     updateStepPin()
     updateRecBadge()
@@ -3833,6 +3840,8 @@ SlashCmdList.RUINPATH = function(input)
         if ns.Looks.Valid(arg) then mm.SetStyle(arg)
         else return M:Print("/path minimap " .. table.concat(ns.Looks.KEYS, " | ") .. " | debug | find") end
         M:Print(("Minimap: %s style."):format(mm.STYLE_LABEL[mm.Style()]))
+    elseif msg:match("^memcheck") and ns.Diag then
+        ns.Diag.Run(M, msg:match("%d+"))
     elseif msg:match("^worldmap") and ns.WorldMap then
         local arg = msg:match("^worldmap%s+(%S+)")
         local wm = ns.WorldMap

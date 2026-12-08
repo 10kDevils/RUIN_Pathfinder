@@ -616,7 +616,7 @@ local function attach()
     setGameMarker(true)
 end
 
-driver:SetScript("OnUpdate", function(self, elapsed)
+driver:SetScript("OnUpdate", (ns.Diag and ns.Diag.Hot or function(_, f) return f end)("waypoint pin update", function(self, elapsed)
     -- leave the game's navigation alone through a loading screen: the driver
     -- stops (hidden) and starts again once the world has settled
     if R.InTransition and R.InTransition() then
@@ -630,7 +630,7 @@ driver:SetScript("OnUpdate", function(self, elapsed)
         if f ~= navFrame then if f then attach() else detach() end end
     end
     if navFrame and pin then update(nil, elapsed) end
-end)
+end))
 
 -- reached: a moment's check mark, then the game moves on (or Pathfinder does)
 local function reached()

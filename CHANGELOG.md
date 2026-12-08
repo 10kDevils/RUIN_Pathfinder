@@ -5,6 +5,8 @@ Versioning: the third number counts the meaningful changes made since the second
 ## Unreleased
 
 - **Uses much less memory.** The quest database keeps where NPCs and objects stand in a compact form and opens it only when a quest needs it, cutting Pathfinder's memory use nearly in half.
+- **Less memory churn.** The tracker's distance text is only rewritten when the distance changes.
+- **Memory check.** `/path memcheck` measures for 30 seconds (or `/path memcheck 60` for longer) and lists which parts of Pathfinder use the most memory.
 
 ## 0.9.5
 

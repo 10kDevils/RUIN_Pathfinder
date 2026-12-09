@@ -2,7 +2,7 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
-## Unreleased
+## 0.9.6
 
 - **Uses much less memory.** The quest database keeps where NPCs and objects stand in a compact form and opens it only when a quest needs it, cutting Pathfinder's memory use nearly in half.
 - **Less memory churn.** The tracker's distance text is only rewritten when the distance changes.

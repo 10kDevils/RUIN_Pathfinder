@@ -32,7 +32,7 @@ end
 local W = R.Widgets
 local C = W.COLORS
 
-local M = R:RegisterModule("Pathfinder", { version = "0.9.5" })
+local M = R:RegisterModule("Pathfinder", { version = "0.9.6" })
 if ns.Diag then ns.Diag.Attach(M) end
 M.Hot = ns.Diag and ns.Diag.Hot or function(_, fn) return fn end
 

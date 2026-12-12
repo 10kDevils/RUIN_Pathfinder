@@ -2,6 +2,10 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## Unreleased
+
+- Routes you publish and gear you record know you by your full name.
+
 ## 0.9.6
 
 - **Uses much less memory.** The quest database keeps where NPCs and objects stand in a compact form and opens it only when a quest needs it, cutting Pathfinder's memory use nearly in half.

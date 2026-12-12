@@ -2388,7 +2388,7 @@ local function onLootRecord(_, text, looter)
     if not adb.rec.on or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
     local me = UnitName("player")
     if issecretvalue and issecretvalue(looter) then return end
-    if type(looter) == "string" and looter ~= "" and (looter:gsub("%-.*$", "")) ~= me then return end
+    if type(looter) == "string" and looter ~= "" and (looter:gsub("%-.*$", "")) ~= me and not (R.SameName and R:SameName(looter, me)) then return end
     -- works with both "|cff..." and the newer "|cnIQ3:" link colors
     for itemString, name in text:gmatch("|H(item:[^|]+)|h%[(.-)%]|h") do
         local id = tonumber(itemString:match("^item:(%d+)"))
@@ -2476,7 +2476,7 @@ function M:PublishRoute(id, from)
     if not r then return end
     if not R:IsOfficer() then return self:Print("Only officers publish routes to RUIN.") end
     if not from and not officerMade(r) then return self:Print("Only routes made by officers can be published.") end
-    local me = UnitName("player")
+    local me = ((R.PlayerName and R:PlayerName()) or UnitName("player"))
     local oid = r.official and r.id or ("o" .. tostring(r.id):gsub("^o", ""))
     local copy = cleanRoute(exportable(r))
     if not copy then return end

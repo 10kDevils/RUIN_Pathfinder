@@ -134,7 +134,7 @@ function GS.Summary()
     local ids = {}
     for id in pairs(mine) do ids[id] = true end
     for _, p in pairs(peers) do for id in pairs(p.q) do ids[id] = true end end
-    local me = short(UnitName and UnitName("player") or "You")
+    local me = short(R:GetPlayer().name or "You")
     for id in pairs(ids) do
         local who, missing = {}, {}
         if mine[id] then who[#who + 1] = { name = me, prog = progress(mine[id]), me = true } end

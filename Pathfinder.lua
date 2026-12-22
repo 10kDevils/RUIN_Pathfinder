@@ -32,7 +32,7 @@ end
 local W = R.Widgets
 local C = W.COLORS
 
-local M = R:RegisterModule("Pathfinder", { version = "0.9.7" })
+local M = R:RegisterModule("Pathfinder", { version = "0.9.8" })
 if ns.Diag then ns.Diag.Attach(M) end
 M.Hot = ns.Diag and ns.Diag.Hot or function(_, fn) return fn end
 
@@ -2141,7 +2141,7 @@ function M:SaveRecording()
     local title = R.Util.Trim(rec.title or "")
     if title == "" then title = (GetZoneText and GetZoneText() or "My") .. " route" end
     local r = addCustom({ title = title:sub(1, 40), faction = UnitFactionGroup and UnitFactionGroup("player") or "Any",
-                          author = UnitName("player"), steps = rec.steps })
+                          author = R:GetPlayer().name, steps = rec.steps })
     adb.rec = { on = false, title = "", steps = {} }
     self:Print(("Saved %s (%d steps). Find it on the Routes page."):format(r.title, #r.steps))
     updateRecBadge()
@@ -2386,7 +2386,7 @@ end
 -- which is how RUIN learns where gear really comes from.
 local function onLootRecord(_, text, looter)
     if not adb.rec.on or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
-    local me = UnitName("player")
+    local me = R:GetPlayer().name
     if issecretvalue and issecretvalue(looter) then return end
     if type(looter) == "string" and looter ~= "" and (looter:gsub("%-.*$", "")) ~= me and not (R.SameName and R:SameName(looter, me)) then return end
     -- works with both "|cff..." and the newer "|cnIQ3:" link colors
@@ -3163,10 +3163,10 @@ local function buildQuests(page)
         local have = whoHas(ui.qSel)
         local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
         if not invite or #have == 0 then return end
-        local me = UnitName("player")
+        local me = R:GetPlayer().name or ""
         for _, p in pairs(peers) do
             local st = p.qt and p.quests and p.quests[ui.qSel]
-            if st and R.Util.ShortName(p.name or "") ~= me and GetTime() - p.qt <= K.QUEST_TTL then pcall(invite, p.name) end
+            if st and not R:SameName(p.name or "", me) and GetTime() - p.qt <= K.QUEST_TTL then pcall(invite, p.name) end
         end
         M:Print("Invited " .. nameList(have, 6) .. ".")
     end)

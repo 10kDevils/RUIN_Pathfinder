@@ -2,6 +2,10 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## 0.9.8
+
+- Routes you record and gear you receive know you by your full name on WoW Forever, and Invite them no longer tries to invite you.
+
 ## 0.9.7
 
 - Routes you publish and gear you record know you by your full name.

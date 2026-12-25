@@ -18,8 +18,26 @@ local ADDON, ns = ...
 local QB = {}
 ns.QB = QB
 
-local cache = { quest = {}, spot = {}, miss = {} }
+local cache = { quest = {}, spot = {}, old = {}, n = 0, miss = {} }
 local modules
+
+-- Places are kept in two halves: when the newer one holds SPOTS_KEPT places,
+-- the older one is dropped and they swap. Whatever is still being asked about
+-- moves back to the newer half, so only quests you've left behind go (every
+-- quest you ever came near used to stay for the whole session).
+local SPOTS_KEPT = 12000
+local function keepSpots(key, list)
+    if cache.n >= SPOTS_KEPT then cache.old, cache.spot, cache.n = cache.spot, {}, 0 end
+    cache.spot[key] = list
+    cache.n = cache.n + #list
+    return list
+end
+-- for the tests: how many places are held, and the limit for each half
+function QB.SpotsHeld()
+    local n = 0
+    for _, half in ipairs({ cache.spot, cache.old }) do for _, l in pairs(half) do n = n + #l end end
+    return n, SPOTS_KEPT
+end
 
 local OBJECTIVE_KINDS = { "monster", "object", "item" }     -- the positional objective groups 1-3
 
@@ -154,7 +172,7 @@ end
 
 local zoneIndex      -- area ID -> { quest IDs }, built the first time a dungeon asks
 local zoneList       -- QB.Zones(), built once
-function QB.Forget() cache = { quest = {}, spot = {}, miss = {} }; modules = nil; zoneIndex = nil; zoneList = nil end
+function QB.Forget() cache = { quest = {}, spot = {}, old = {}, n = 0, miss = {} }; modules = nil; zoneIndex = nil; zoneList = nil end
 
 -- What the database knows about a quest:
 -- { id, name, level, req, starts = { names }, ends = { names }, objectives = { text }, zone }
@@ -234,6 +252,8 @@ function QB.Spots(qid, which)
         byQ[qid] = key
     end
     if cache.spot[key] then return cache.spot[key] end
+    local older = cache.old[key]
+    if older then cache.old[key] = nil; return keepSpots(key, older) end
     -- not found: don't look again for five minutes (the reminders and the arrow ask often)
     local missAt = cache.miss[key]
     if missAt and (GetTime and GetTime() or 0) - missAt < 300 then return NONE end
@@ -246,13 +266,13 @@ function QB.Spots(qid, which)
     local seen = not fromItem and ns.AtlasSpots and ns.AtlasSpots(qid, which)
     if seen and #seen > 0 and (which ~= "objective" or #seen >= 3) then
         -- a pick-up or hand-in seen twice or more is where it is
-        if which ~= "objective" and (seen[1].seen or 1) >= 2 then cache.spot[key] = seen; return seen end
+        if which ~= "objective" and (seen[1].seen or 1) >= 2 then return keepSpots(key, seen) end
     else
         seen = nil
     end
     local m = db()
     if not m then
-        if seen then cache.spot[key] = seen; return seen end
+        if seen then return keepSpots(key, seen) end
         return NONE
     end
     local ok, q = pcall(m.DB.GetQuest, qid)
@@ -306,7 +326,7 @@ function QB.Spots(qid, which)
         for _, sp in ipairs(out) do merged[#merged + 1] = sp end
         out = merged
     end
-    if #out > 0 then cache.spot[key] = out else cache.miss[key] = now end   -- asked again in 30 seconds
+    if #out > 0 then keepSpots(key, out) else cache.miss[key] = now end   -- asked again in 30 seconds
     return out
 end
 end
@@ -315,6 +335,7 @@ end
 function QB.ForgetSpots(qid)
     for _, which in ipairs({ "start", "finish", "objective" }) do
         cache.spot[which .. ":" .. qid] = nil
+        cache.old[which .. ":" .. qid] = nil
         cache.miss[which .. ":" .. qid] = nil
     end
 end

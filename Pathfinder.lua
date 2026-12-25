@@ -221,8 +221,13 @@ local function logRoute(rebuild)
     local saved = not rebuild and type(db.logRoute) == "table" and type(db.logRoute.steps) == "table" and db.logRoute
     saved = saved or buildLogRoute()
     if not saved then return nil end
+    -- one route table per planned route: the tracker's arrow asks 20 times a
+    -- second, and a new table each time meant reading the whole quest log and
+    -- putting the shopping list in again
+    if K.logMemo and K.logMemo.steps == saved.steps then return K.logMemo end
     local r = logStub()
     r.steps, r.quests, r.yards = saved.steps, saved.quests or r.quests, saved.yards
+    K.logMemo = r
     return r
 end
 M.LogRoute = function(rebuild) return logRoute(rebuild) end
@@ -303,7 +308,7 @@ end
 -- numbers don't move while you follow it, and they're never saved into a
 -- route, exported or shared. Steps sent to your group count the route's own
 -- steps only, so friends with different shopping lists stay in step.
-local Shop = { memo = setmetatable({}, { __mode = "k" }) }
+local Shop = {}
 Shop.AH_CITIES = { ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true, ["The Exodar"] = true,
                    ["Orgrimmar"] = true, ["Thunder Bluff"] = true, ["Undercity"] = true, ["Silvermoon City"] = true }
 
@@ -378,8 +383,10 @@ end
 -- step a step stands for (the next one, for a shopping step), .toLocal the reverse
 function Shop.With(r, extra)
     if not r then return r end
-    local memo = Shop.memo[r]
-    if memo and memo.extra == extra then return memo.route end
+    -- only the last route is remembered (your current one). Not a weak table by
+    -- route: the copy points back at its route, so nothing in it was ever freed.
+    local memo = Shop.last
+    if memo and memo.base == r and memo.extra == extra then return memo.route end
     local steps, toBase, toLocal = {}, {}, {}
     local n = #r.steps
     for i = 1, n + 1 do
@@ -396,7 +403,7 @@ function Shop.With(r, extra)
         end
     end
     local copy = setmetatable({ steps = steps, toBase = toBase, toLocal = toLocal, baseN = n }, { __index = r })
-    Shop.memo[r] = { extra = extra, route = copy }
+    Shop.last = { base = r, extra = extra, route = copy }
     return copy
 end
 local function currentRoute()

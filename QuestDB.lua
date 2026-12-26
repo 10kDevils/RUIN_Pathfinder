@@ -831,12 +831,84 @@ function QB.DungeonQuests(entry)
     return list
 end
 
+-- qids in the order their earlier quests need (otherwise as they came)
+function QB.InOrder(qids)
+    local inSet, placed, out = {}, {}, {}
+    for _, q in ipairs(qids) do inSet[q] = true end
+    local function put(q)
+        if placed[q] then return end
+        placed[q] = true
+        for _, p in ipairs(QB.Prereqs(q)) do if inSet[p] then put(p) end end
+        out[#out + 1] = q
+    end
+    for _, q in ipairs(qids) do put(q) end
+    return out
+end
+
+-- The level each quest of a set opens at: its own, or the highest among the
+-- quests of the set it waits on.
+function QB.OpensAt(qids)
+    local inSet, at = {}, {}
+    for _, q in ipairs(qids) do inSet[q] = true end
+    for _, q in ipairs(QB.InOrder(qids)) do
+        local need = tonumber(QB.Field(q, "requiredLevel")) or 1
+        for _, p in ipairs(QB.Prereqs(q)) do if inSet[p] and at[p] and at[p] > need then need = at[p] end end
+        at[q] = need
+    end
+    return at
+end
+
+-- Of quests that rule each other out (the three versions of The Sparklematic
+-- 5200!) a route takes one: the one you did or have, else the first.
+function QB.OneOfEach(quests)
+    local held, gone, kept, has = {}, {}, {}, {}
+    local function others(q)
+        local x = QB.Field(q, "exclusiveTo")
+        return type(x) == "table" and x or {}
+    end
+    for _, e in ipairs(quests) do
+        if QB.Done(e.id) or QB.InLog(e.id) then held[e.id] = true end
+        for _, p in ipairs(e.pre or {}) do has[p] = true end          -- a version another quest here waits on
+    end
+    for q in pairs(held) do for _, x in ipairs(others(q)) do if not held[x] then gone[x] = true end end end
+    for _, e in ipairs(quests) do
+        local out = gone[e.id]
+        -- (some name the other version without it naming them back)
+        if not held[e.id] then for _, x in ipairs(others(e.id)) do if has[x] then out = true end end end
+        if not out then
+            kept[#kept + 1], has[e.id] = e, true
+            for _, x in ipairs(others(e.id)) do if not held[x] then gone[x] = true end end
+        end
+    end
+    return kept
+end
+
 -- A route through a dungeon's quests: the quests that unlock them first (in
 -- order), then every quest to pick up outside, the run itself (quests picked
--- up and handed in inside, and what to do), and the hand-ins after.
+-- up and handed in inside, and what to do), and the hand-ins after. Quests you
+-- can't pick up yet (at your level, or the dungeon's lowest when you're below
+-- it) aren't steps; a note at the end says which they are.
 function QB.DungeonRoute(entry, quests)
     quests = quests or QB.DungeonQuests(entry)
     if not quests or #quests == 0 then return nil end
+    quests = QB.OneOfEach(quests)
+    local later, laterAt = {}, nil
+    do
+        local level = math.max(UnitLevel and UnitLevel("player") or 1, tonumber(tostring(entry.levels or ""):match("^%d+")) or 1)
+        local ids, seen = {}, {}
+        local function add(id) if not seen[id] then seen[id] = true; ids[#ids + 1] = id end end
+        for _, q in ipairs(quests) do
+            for _, p in ipairs(q.pre) do add(p) end
+            add(q.id)
+        end
+        local at, now = QB.OpensAt(ids), {}
+        for _, q in ipairs(quests) do
+            if at[q.id] <= level then now[#now + 1] = q
+            else later[#later + 1] = q.name; laterAt = math.min(laterAt or at[q.id], at[q.id]) end
+        end
+        -- (none open yet: the route still lists them all)
+        if #now > 0 then quests = now else later = {} end
+    end
     local map, px, py = nil, nil, nil
     if RUIN_API and RUIN_API.Map and RUIN_API.Map.PlayerPos then map, px, py = RUIN_API.Map:PlayerPos() end
     local isDungeonQuest, before, seenPre = {}, {}, {}
@@ -845,6 +917,18 @@ function QB.DungeonRoute(entry, quests)
         for _, p in ipairs(q.pre) do
             if not isDungeonQuest[p] and not seenPre[p] then seenPre[p] = true; before[#before + 1] = p end
         end
+    end
+    -- one that itself waits on a quest of the dungeon comes after the run, with what it unlocks
+    before = QB.InOrder(before)
+    local waits = {}
+    do
+        local first = {}
+        for _, p in ipairs(before) do
+            local w = false
+            for _, x in ipairs(QB.Prereqs(p)) do if isDungeonQuest[x] or waits[x] then w = true end end
+            if w then waits[p] = true else first[#first + 1] = p end
+        end
+        before = first
     end
     local steps = {}
     local function name(qid) local i = QB.Quest(qid); return i and i.name or ("Quest " .. qid) end
@@ -889,9 +973,9 @@ function QB.DungeonRoute(entry, quests)
     local outside, inside, fromItem, handOut, handIn, after = {}, {}, {}, {}, {}, {}
     for _, q in ipairs(quests) do
         local follows = false
-        for _, p in ipairs(q.pre) do if isDungeonQuest[p] then follows = true end end
+        for _, p in ipairs(q.pre) do if isDungeonQuest[p] or waits[p] then follows = true end end
         if follows then
-            after[#after + 1] = q
+            after[#after + 1] = q.id
         else
             if q.item and #q.starts == 0 then fromItem[#fromItem + 1] = q.id          -- an item found in the run starts it
             elseif q.inside or #q.starts == 0 then inside[#inside + 1] = q.id       -- someone inside gives it (or nobody known outside)
@@ -900,7 +984,10 @@ function QB.DungeonRoute(entry, quests)
         end
     end
     local isAfter = {}
-    for _, q in ipairs(after) do isAfter[q.id] = true end
+    for _, id in ipairs(after) do isAfter[id] = true end
+    for p in pairs(waits) do after[#after + 1] = p end
+    table.sort(after)
+    after = QB.InOrder(after)
     -- every quest given outside is picked up before you travel
     for _, qid in ipairs(nearest(outside, "start")) do step("accept", qid, acceptText(qid)) end
     steps[#steps + 1] = { act = "note", text = ("Travel to %s.%s"):format(entry.name,
@@ -917,11 +1004,16 @@ function QB.DungeonRoute(entry, quests)
     -- 4. hand in the rest
     for _, qid in ipairs(nearest(handOut, "finish")) do step("turnin", qid, turninText(qid)) end
     -- 5. the follow-ups, each once the quest before it is in
-    for _, q in ipairs(after) do
-        step("accept", q.id, acceptText(q.id))
-        local t = doText(q.id)
-        if t ~= "" then step("complete", q.id, t) end
-        step("turnin", q.id, turninText(q.id))
+    for _, id in ipairs(after) do
+        step("accept", id, acceptText(id))
+        local t = doText(id)
+        if t ~= "" then step("complete", id, t) end
+        step("turnin", id, turninText(id))
+    end
+    if #later > 0 then
+        local names = table.concat(later, ", ", 1, math.min(3, #later))
+        steps[#steps + 1] = { act = "note", text = ("%d more quest%s here open%s from level %d: %s%s."):format(#later, #later == 1 and "" or "s",
+            #later == 1 and "s" or "", laterAt, names, #later > 3 and " and others" or "") }
     end
     return steps
 end
@@ -1728,6 +1820,8 @@ end
 
 -- A route through one part of a zone: quests from elsewhere that unlock
 -- these first, then the planned order of pick-ups, objectives and hand-ins.
+-- Quests that need more than the route's lowest level come later, level by
+-- level, so you've done the others (and gained from them) when you get there.
 function QB.ZoneRoute(qids)
     if type(qids) ~= "table" or #qids == 0 then return nil end
     local here
@@ -1772,8 +1866,36 @@ function QB.ZoneRoute(qids)
             here = t.at or here
         end
     end
-    if #before > 0 then emit((QB.Plan(before, here))) end
-    emit((QB.Plan(qids, here)))
+    local base
+    for _, q in ipairs(qids) do
+        local l = tonumber(QB.Field(q, "questLevel"))
+        if l and l > 0 then base = math.min(base or l, l) end
+    end
+    -- (one that itself waits on a quest of this part, or opens later, is planned with the part)
+    before = QB.InOrder(before)
+    local first, main, late = {}, {}, {}
+    for _, p in ipairs(before) do
+        if (tonumber(QB.Field(p, "requiredLevel")) or 1) > (base or 1) then late[p] = true end
+        for _, x in ipairs(QB.Prereqs(p)) do if inPart[x] or late[x] then late[p] = true end end
+        if late[p] then main[#main + 1] = p else first[#first + 1] = p end
+    end
+    for _, q in ipairs(qids) do main[#main + 1] = q end
+    if #first > 0 then emit((QB.Plan(first, here))) end
+    local at, levels, byLevel = QB.OpensAt(main), {}, {}
+    for _, q in ipairs(main) do
+        local l = math.max(at[q], base or 1)
+        if not byLevel[l] then byLevel[l] = {}; levels[#levels + 1] = l end
+        table.insert(byLevel[l], q)
+    end
+    table.sort(levels)
+    for _, l in ipairs(levels) do
+        if l > (base or 1) then
+            local n = #byLevel[l]
+            steps[#steps + 1] = { act = "note", reach = l, text = (n == 1 and "The next quest needs level %d. If you're not there yet, kill mobs here or do another zone's quests first."
+                or "The next " .. n .. " quests need level %d. If you're not there yet, kill mobs here or do another zone's quests first."):format(l) }
+        end
+        emit((QB.Plan(byLevel[l], here)))
+    end
     return steps
 end
 

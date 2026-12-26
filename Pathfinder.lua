@@ -1019,7 +1019,7 @@ function M:OnStep(d, sender)
     peers[d.g] = p
     if db.follow == d.g and type(d.r) == "string" and d.r ~= "" then
         if routeById(d.r) then
-            if db.route ~= d.r then db.route = d.r; ui.pickId = d.r; Shop.Freeze(d.r) end
+            if db.route ~= d.r then db.route = d.r; M.MarkBuilt(); ui.pickId = d.r; Shop.Freeze(d.r) end
             local want = math.max(1, Shop.ToLocal(math.max(1, tonumber(d.s) or 1)))
             local moved = db.step ~= want
             db.step = want
@@ -1947,6 +1947,7 @@ end
 -- A step for a quest you've already done (or already have) needs nothing
 -- from you. Quests are matched by ID, so steps without one never skip.
 local function stepDone(s)
+    if s and s.reach then return (UnitLevel and UnitLevel("player") or 1) >= s.reach end      -- "you need level 30"
     if not (s and s.qid) then return false end
     if s.act ~= "accept" and s.act ~= "complete" and s.act ~= "turnin" then return false end
     if s.act == "complete" and s.qids then return allReady(s) end
@@ -1998,6 +1999,31 @@ function M:Advance(delta)
     if db.step ~= before then flashTracker(); announceWaypoint() end
 end
 
+-- Which build of a planned route your saved step belongs to: an update can
+-- rebuild a route (r.built changes), and step 40 is then another step.
+function M.BuiltKey()
+    local r = db.route and routeById(db.route)
+    return r and r.built and (db.route .. ":" .. r.built) or nil
+end
+function M.MarkBuilt() db.routeBuilt = M.BuiltKey() end
+
+-- Your place on a route by what you've done: the first quest step still to do
+-- (with the trip or note right before it), not going back for quests more than
+-- a level below you.
+function M.FindPlace(r)
+    local level = UnitLevel and UnitLevel("player") or 1
+    local first, at
+    for i, s in ipairs(r.steps) do
+        if s.qid and not stepDone(s) then
+            first = first or i
+            if (tonumber(s.lv) or level) >= level - 1 then at = i; break end
+        end
+    end
+    at = at or first or #r.steps
+    while at > 1 and not r.steps[at - 1].qid and not stepDone(r.steps[at - 1]) do at = at - 1 end
+    return at
+end
+
 function M:StartRoute(id)
     if id == K.LOG_ID and not logRoute(true) then
         return self:Print(QB.Has() and "No quests in your log to route." or "The log route needs Pathfinder's quest data, which didn't load: reinstall Pathfinder.")
@@ -2005,6 +2031,7 @@ function M:StartRoute(id)
     if not routeById(id) then return end
     if db.route and db.route ~= id then db.prevRoute = db.route end    -- routes that follow it are suggested next
     db.route, db.step = id, 1
+    M.MarkBuilt()
     ui.pickId = id          -- the Guide tab shows the route you just started
     Shop.Freeze(id)
     holdUntil = nil
@@ -2395,6 +2422,7 @@ local function onLevelUp(_, level)
         db.lastTrainer = level
         M.Alert(("Level %d: new spells and ranks at your class trainer."):format(level))
     end
+    if C_Timer and C_Timer.After then C_Timer.After(1, function() M:SkipDone() end) end      -- past a "you need level 30" step
     refreshPage()
 end
 
@@ -3723,16 +3751,18 @@ function M:OnEnable()
     adb = RUIN_PathfinderDB
     for k, v in pairs(ACCOUNT_DEFAULTS) do if adb[k] == nil then adb[k] = R.Util.DeepCopy(v) end end
     buildOptions()      -- Pathfinder's sections on Settings > Customization
-    -- a saved route that was renamed in an update: keep your place on the new one
-    -- (the new route's steps differ, so start it over; Skip done quests catches it up)
+    -- a saved route that was renamed or rebuilt in an update: its steps differ, so your
+    -- place on it is found again from the quests you've done
     local renamed = type(db.route) == "string" and not isBuiltInRoute(db.route)
         and not (adb.custom[db.route] or adb.official[db.route]) and M.RouteAlias(db.route)
-    if renamed and routeById(renamed) then
-        db.route, db.step = renamed, 1
+    if renamed and routeById(renamed) then db.route = renamed end
+    local built = M.BuiltKey()
+    if built and built ~= db.routeBuilt and not db.follow then
+        db.routeBuilt, db.step = built, 1
         local function catchUp()
-            local r = db.route == renamed and currentRoute()
+            local r = M.BuiltKey() == built and currentRoute()
             if not (r and db.skipDone and db.step == 1) then return end
-            while db.step <= #r.steps and stepDone(r.steps[db.step]) do db.step = db.step + 1 end
+            db.step = M.FindPlace(r)
             updateTracker()
             updateStepPin()
             refreshPage()

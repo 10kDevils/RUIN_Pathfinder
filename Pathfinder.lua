@@ -1521,12 +1521,14 @@ local function anchorTracker()
     db.trackerPos = { point = point, rel = "BOTTOMLEFT", x = x, y = top }
 end
 
--- Width to fit all the text in two lines (wider first); past the widest the
--- tracker grows taller instead, so nothing is ever cut off.
+-- As narrow as fits the text in four lines: it grows taller first, and gets
+-- wider only when four lines aren't enough. Past the widest it grows taller
+-- again, so nothing is ever cut off.
+K.TRACKER_LINES = 4
 local function fitTracker()
     local lineH = 14
-    -- two lines, or one per objective on the Tracked tab
-    local maxLines = math.max(math.max(1, math.floor((K.TRACKER_H - 28 - 8) / lineH)), tracker.wantLines or 0)
+    -- four lines, or one per objective on the Tracked tab when there are more
+    local maxLines = math.max(K.TRACKER_LINES, tracker.wantLines or 0)
     local pad = K.SIDE * 2 + 8 + 26      -- the sides, plus room for the arrow at the right
     local step = tracker.step
     -- Measuring means laying the text out again at each width tried. The
@@ -1545,8 +1547,15 @@ local function fitTracker()
         step:SetWidth(w - pad)
         return step.GetStringHeight and step:GetStringHeight() or lineH
     end
+    -- too many lines at this width? (counted by the game where it can: fonts differ in height)
+    local function tooTall(w)
+        local h = height(w)
+        local n = step.GetNumLines and step:GetNumLines()
+        if type(n) == "number" and n > 0 then return n > maxLines end
+        return h > maxLines * lineH + 2
+    end
     local width = K.TRACKER_W
-    while width < K.TRACKER_MAX_W and height(width) > maxLines * lineH + 2 do width = width + 20 end
+    while width < K.TRACKER_MAX_W and tooTall(width) do width = width + 20 end
     width = math.min(width, K.TRACKER_MAX_W)
     local titleW = (tracker.title.GetStringWidth and tracker.title:GetStringWidth() or 0)
                  + (tracker.dist.GetStringWidth and tracker.dist:GetStringWidth() or 0) + pad + 40

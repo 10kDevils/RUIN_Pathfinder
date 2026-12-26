@@ -25,7 +25,7 @@ local NEAR = 12                -- fade the card when you're on top of it
 local OBJ_LINES = 5
 local CARD_MIN, CARD_MAX, PAD = 40, 250, 10   -- the card hugs its text, up to the max
 -- the look's colors (the game's own to start; Customization > Waypoint > Style)
-local GOLD = { 0.90, 0.72, 0.38 }
+local GOLD = { 1.00, 0.74, 0.22 }
 local INK = { 0.035, 0.045, 0.075 }
 local built = {}       -- every pin built (the live one, the editor's preview)
 local function takeLook()

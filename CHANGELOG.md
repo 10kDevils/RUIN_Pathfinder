@@ -2,6 +2,12 @@
 
 Versioning: the third number counts the meaningful changes made since the second number last went up.
 
+## 0.9.9
+
+- **Every route step fits your level.** Quests were offered up to a level before you could accept them (Washed Ashore at 10, for one). All the built-in routes are rebuilt, zone routes go level by level and say when the next quests open, and dungeon routes leave out quests above your level. Pathfinder finds your place again in a rebuilt route.
+- **Fixed: memory kept growing.** Following the "Quests in your log" route used more and more memory the longer you played.
+- **The tracker wraps long steps** over up to four lines instead of growing wide.
+
 ## 0.9.8
 
 - Routes you record and gear you receive know you by your full name on WoW Forever, and Invite them no longer tries to invite you.
